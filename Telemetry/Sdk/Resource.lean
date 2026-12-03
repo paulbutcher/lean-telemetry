@@ -13,7 +13,7 @@ namespace Telemetry.Sdk
 
 def libraryName : String := "lean-telemetry"
 
-def libraryVersion : String := "0.5.2"
+def libraryVersion : String := "0.6.0"
 
 structure Resource where
   attrs : Attrs

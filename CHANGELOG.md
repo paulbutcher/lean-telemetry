@@ -1,11 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0] - 2026-12-03
 
 - A failing exporter no longer throws into instrumented code, duplicates a span, or starves the exporters after it, at export or at shutdown
 - `span` and `spanning` require `MonadFinally`, and report a span ended by a non-`IO.Error` throw such as `ExceptT`'s
 - `Hooks` closures run in `BaseIO`
 - Every detected resource carries the `telemetry.sdk.*` attributes, and a `service.name` that defaults to `unknown_service:<executable>`
+- `libraryName` and `libraryVersion` move from `Telemetry.Sdk.Otlp` to `Telemetry.Sdk`
 - `host.name` comes from the operating system rather than `HOSTNAME`, and is left out rather than reported as `unknown`
 - `Value.int` holds an `Int64`, and an integer outside that range becomes text rather than invalidating the OTLP request
 - Generated trace and span ids are never all zeros

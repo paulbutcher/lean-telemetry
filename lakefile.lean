@@ -8,7 +8,7 @@ open Lake DSL
 /-- Bumping `version` also means bumping `Telemetry.Sdk.libraryVersion`, which reports it on the
 wire. -/
 package telemetry where
-  version := v!"0.5.2"
+  version := v!"0.6.0"
   leanOptions := #[⟨`warningAsError, true⟩]
 
 require leancurl from git "https://github.com/paulbutcher/leancurl" @ "v0.3.3"
