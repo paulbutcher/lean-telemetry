@@ -91,6 +91,8 @@ def suite : TestM Unit := do
 
   checkEq "strings" (encodedValue (.str "postgresql")) "{\"stringValue\":\"postgresql\"}"
   checkEq "integers are strings, not numbers" (encodedValue (.int 200)) "{\"intValue\":\"200\"}"
+  checkEq "an integer past int64 reaches the collector as text rather than refused"
+    (encodedValue ((2 ^ 64 : Nat) : Value)) "{\"stringValue\":\"18446744073709551616\"}"
   checkEq "booleans" (encodedValue (.bool true)) "{\"boolValue\":true}"
   checkEq "floats stay numbers"
     (encodedValue (.float 0.25)) s!"\{\"doubleValue\":{toString (0.25 : Float)}}"

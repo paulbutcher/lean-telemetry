@@ -23,7 +23,7 @@ def suite : TestM Unit := do
     (∀ n : Nat, (Telemetry.Render.timeOfDay n).length = 12)
   property "a rendered line never contains a newline"
     (∀ (t : Nat) (marker subject key body : String) (n : Int),
-      (Telemetry.Render.line t none marker subject [(key, .str body), ("n", .int n)]).all
+      (Telemetry.Render.line t none marker subject [(key, .str body), ("n", Value.ofInt n)]).all
         (· != '\n'))
   check "a newline in a body cannot break the row"
     ((Telemetry.Render.line 0 none "INFO" "two\nlines" [("k", .str "a\nb")]).all (· != '\n'))

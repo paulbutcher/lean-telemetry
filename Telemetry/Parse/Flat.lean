@@ -126,7 +126,7 @@ private def number (text : String) : Except String Value :=
     | none => .error s!"'{text}' is not a number"
   else
     match text.toInt? with
-    | some v => .ok (.int v)
+    | some v => .ok (Value.ofInt v)
     | none => .error s!"'{text}' is not a number"
 
 mutual

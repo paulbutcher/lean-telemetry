@@ -108,7 +108,7 @@ def durationMillis (nanos : Nat) : String :=
 
 def value : Value → Json
   | .str v => .str v
-  | .int v => .num v
+  | .int v => .num v.toInt
   | .bool v => .bool v
   -- JSON has no infinity or NaN, so a value that cannot be a number is carried as text.
   | .float v => if v.isFinite then .float v else .str (toString v)

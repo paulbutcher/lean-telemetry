@@ -28,4 +28,21 @@ example : Attrs :=
 #guard ((0.5 : Value)) == Value.float 0.5
 #guard (("k", (-7 : Int)) : String × Value).2 == Value.int (-7)
 
+/-- A value that is an `.int` is the integer it was made from: out of range, `ofInt` gives up the
+type rather than the number. -/
+theorem ofInt_exact (v : Int) (x : Int64) (h : Value.ofInt v = .int x) : x.toInt = v := by
+  unfold Value.ofInt at h
+  split at h
+  · cases h
+    rename_i hr
+    exact Int64.toInt_ofInt_of_le hr.1 hr.2
+  · cases h
+
+theorem ofInt_inRange (v : Int) (lo : -2 ^ 63 ≤ v) (hi : v < 2 ^ 63) :
+    Value.ofInt v = .int (Int64.ofInt v) := by
+  simp only [Value.ofInt, lo, hi, and_self, ↓reduceIte]
+
+#guard Value.ofInt (2 ^ 63) == .str "9223372036854775808"
+#guard Value.ofInt (-2 ^ 63) == .int (-9223372036854775808)
+
 end TelemetryTest.Value

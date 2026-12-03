@@ -20,9 +20,17 @@ def hexOfBytes (bytes : ByteArray) : String :=
   bytes.foldl (init := "") fun acc b =>
     (acc.push (hexDigit (b >>> 4))).push (hexDigit (b &&& 0xf))
 
-def freshTraceId : IO String := hexOfBytes <$> IO.getRandomBytes 16
+/--
+W3C Trace Context and OTLP treat an all-zero id as invalid, so it is replaced with a fixed one.
+That makes one id twice as likely as any other, which nothing can observe; forcing a bit on
+instead would take randomness from every id.
+-/
+@[expose] def nonzero (bytes : ByteArray) : ByteArray :=
+  if bytes.data.any (· != 0) then bytes else ⟨(Array.replicate (bytes.size - 1) 0).push 1⟩
 
-def freshSpanId : IO String := hexOfBytes <$> IO.getRandomBytes 8
+def freshTraceId : IO String := (hexOfBytes ∘ nonzero) <$> IO.getRandomBytes 16
+
+def freshSpanId : IO String := (hexOfBytes ∘ nonzero) <$> IO.getRandomBytes 8
 
 def SpanContext.root : IO SpanContext :=
   return { traceId := ← freshTraceId, spanId := ← freshSpanId }

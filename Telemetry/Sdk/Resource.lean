@@ -58,7 +58,7 @@ def detected : IO Attrs := do
     (Conventions.telemetrySdkName, .str libraryName),
     (Conventions.telemetrySdkLanguage, .str "lean"),
     (Conventions.telemetrySdkVersion, .str libraryVersion),
-    (Conventions.processPid, .int (← IO.Process.getPID).toNat)]
+    (Conventions.processPid, Value.ofInt (← IO.Process.getPID).toNat)]
     ++ (host.map fun name => (Conventions.hostName, .str name)).toList
 
 /--

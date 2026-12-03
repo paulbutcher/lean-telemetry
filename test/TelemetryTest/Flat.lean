@@ -149,6 +149,12 @@ def suite : TestM Unit := do
 
   check "a row of the other signal is not mistaken for this one"
     ((Telemetry.Parse.Flat.parse (logRow record)).toOption != some (.span root))
+  let big := ((spanRow root).dropEnd 1).toString ++ ",\"x.big\":18446744073709551616}"
+  checkEq "a number past int64 is read back as text rather than wrapped"
+    (match parsed big with
+      | some (.span data) => data.attrs.lookup "x.big"
+      | _ => none)
+    (some (.str "18446744073709551616"))
   check "a row missing a field it needs is refused"
     ((Telemetry.Parse.Flat.parse "{\"meta.signal_type\":\"trace\"}").toOption.isNone)
   check "a time before the epoch is refused rather than wrapping"
