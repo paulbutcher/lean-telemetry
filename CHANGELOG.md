@@ -6,6 +6,7 @@
 - `span` and `spanning` require `MonadFinally`, and report a span ended by a non-`IO.Error` throw such as `ExceptT`'s
 - `Hooks` closures run in `BaseIO`
 - Every detected resource carries the `telemetry.sdk.*` attributes, and a `service.name` that defaults to `unknown_service:<executable>`
+- `host.name` comes from the operating system rather than `HOSTNAME`, and is left out rather than reported as `unknown`
 
 ## [0.5.2] - 2026-10-20
 

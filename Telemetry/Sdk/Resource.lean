@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Telemetry
+import Std.Async.System
 
 public section
 
@@ -42,17 +43,23 @@ private def defaultServiceName : BaseIO String := do
   | some executable => return s!"unknown_service:{executable}"
   | none => return "unknown_service"
 
-/-- Includes the attributes the specification requires of every resource. Each is a default, which
-anything the application or the deployment supplies outranks. -/
+/--
+Includes the attributes the specification requires of every resource. Each is a default, which
+anything the application or the deployment supplies outranks.
+
+The host is named by the operating system, not by `HOSTNAME`, which shells often do not export. A
+host that cannot be named is left out rather than given a placeholder, which would group unrelated
+machines together.
+-/
 def detected : IO Attrs := do
-  let host := (← IO.getEnv "HOSTNAME").getD "unknown"
+  let host := (← Std.Async.System.getHostName.toBaseIO).toOption.filter (!·.isEmpty)
   return [
     (Conventions.serviceName, .str (← defaultServiceName)),
     (Conventions.telemetrySdkName, .str libraryName),
     (Conventions.telemetrySdkLanguage, .str "lean"),
     (Conventions.telemetrySdkVersion, .str libraryVersion),
-    (Conventions.hostName, .str host),
     (Conventions.processPid, .int (← IO.Process.getPID).toNat)]
+    ++ (host.map fun name => (Conventions.hostName, .str name)).toList
 
 /--
 In increasing order of precedence: what could be detected, then `extra`, then

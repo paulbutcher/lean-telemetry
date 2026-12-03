@@ -98,7 +98,7 @@ def suite : TestM Unit := do
       Conventions.hostName) (some (.str "fromApplication"))
 
   let host := (← Telemetry.Sdk.Resource.detect).attrs.lookup Conventions.hostName
-  check "a host name is always reported" host.isSome
+  check "the host is named wherever the system can name it" host.isSome
 
   let defaultName := (← Telemetry.Sdk.Resource.detected).lookup Conventions.serviceName
   check "with nothing to outrank it, the service is named after the executable"
