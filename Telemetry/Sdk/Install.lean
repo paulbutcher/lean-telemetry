@@ -32,10 +32,13 @@ def install (resource : Resource) (exporters : Array Exporter) : IO Unit := do
       guarded.forM fun (exporter, failures) => failures.guard (exporter.exportLogs #[record])
   }
 
+/-- Every exporter is shut down, whichever of them fail. -/
 def shutdown : IO Unit := do
   clearHooks
   if let some installed ← installation.get then
-    installed.exporters.forM (·.shutdown)
+    for exporter in installed.exporters do
+      if let .error e ← exporter.shutdown.toBaseIO then
+        Output.announce s!"exporter shutdown failed: {e}"
   installation.set none
 
 /-- Nothing is buffered, so there is nothing to flush; applications should still call it. -/

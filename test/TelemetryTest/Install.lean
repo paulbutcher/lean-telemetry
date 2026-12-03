@@ -34,6 +34,7 @@ private def fanOut : IO Outcome := do
 private def broken : Exporter where
   exportSpans _ := throw (IO.userError "exporter down")
   exportLogs _ := throw (IO.userError "exporter down")
+  shutdown := throw (IO.userError "stuck")
 
 private structure Contained where
   answer : Nat
@@ -110,7 +111,10 @@ def suite : TestM Unit := do
     ((← contained.last.spans.get).map (·.name)) #["work", "boom"]
   checkEq "nor of log records" ((← contained.last.logs.get).map (·.body)) #["inside"]
   check "the failure is reported on stderr" (containsText contained.stderr "exporter down")
-  checkEq "once, not once per export" (contained.stderr.splitOn "\n").length 2
+  checkEq "once, not once per export"
+    ((contained.stderr.splitOn "\n").filter (containsText · "exporter down")).length 1
+  check "a failed shutdown is reported" (containsText contained.stderr "stuck")
+  checkEq "and the exporter after it is still shut down" (← contained.last.shutdowns.get) 1
 
   unless ← configuredEnvironment do
     let printed ← defaultInstallation

@@ -33,6 +33,10 @@ def stdout (line : String) : IO Unit := do
 def stderr (line : String) : IO Unit := do
   write stderrLock (← IO.getStderr) line
 
+/-- A line from the library itself. If stderr cannot be written, there is nowhere left to say so. -/
+def announce (message : String) : BaseIO Unit :=
+  discard <| (stderr s!"lean-telemetry: {message}\n").toBaseIO
+
 /-- Sends a line to stderr when `isError`, and to stdout otherwise. -/
 def line (isError : Bool) (line : String) : IO Unit :=
   if isError then Output.stderr line else Output.stdout line
