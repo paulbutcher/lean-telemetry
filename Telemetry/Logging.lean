@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Telemetry.Clock
+public import Telemetry.Failures
 public import Telemetry.Hooks
 public import Telemetry.Monad
 public import Telemetry.Output
@@ -13,6 +14,8 @@ public import Telemetry.Render
 public section
 
 namespace Telemetry
+
+private initialize fallbackFailures : Failures ← Failures.new
 
 /--
 Unlike spans, log records are never dropped for want of an SDK: with none installed they go to
@@ -24,8 +27,9 @@ def log [Monad m] [MonadLiftT IO m] [MonadTelemetry m]
   let record : LogRecord :=
     { timeUnixNano := ← Clock.wallNanos, severity, body, attrs, ctx }
   match ← currentHooks with
-  | some hooks => hooks.emitLog record
-  | none => Output.line severity.isError (Render.logRecord record ++ "\n")
+  | some hooks => (hooks.emitLog record : IO Unit)
+  | none =>
+    (fallbackFailures.guard (Output.line severity.isError (Render.logRecord record ++ "\n")) : IO Unit)
 
 def trace [Monad m] [MonadLiftT IO m] [MonadTelemetry m]
     (body : String) (attrs : Attrs := []) : m Unit := log .trace body attrs

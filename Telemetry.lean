@@ -7,6 +7,7 @@ module
 public import Telemetry.Clock
 public import Telemetry.Context
 public import Telemetry.Conventions
+public import Telemetry.Failures
 public import Telemetry.Hooks
 public import Telemetry.Id
 public import Telemetry.Log

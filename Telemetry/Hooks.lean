@@ -13,11 +13,12 @@ namespace Telemetry
 
 /--
 The seam between the API and the SDK. The API may not name the SDK's types, so the SDK installs
-closures here instead, and `span` treats their absence as "no SDK, do nothing".
+closures here instead, and `span` treats their absence as "no SDK, do nothing". They run in
+`BaseIO` because the instrumented code is what they would otherwise throw into.
 -/
 structure Hooks where
-  reportSpan : ActiveSpan → (startUnixNano : Nat) → (endUnixNano : Nat) → IO Unit
-  emitLog : LogRecord → IO Unit
+  reportSpan : ActiveSpan → (startUnixNano : Nat) → (endUnixNano : Nat) → BaseIO Unit
+  emitLog : LogRecord → BaseIO Unit
 
 initialize hooksRef : IO.Ref (Option Hooks) ← IO.mkRef none
 

@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 import Leancurl
-import Std.Sync.Mutex
+import Telemetry.Failures
 public import Telemetry.Sdk.Exporter
 public import Telemetry.Sdk.Otlp
 
@@ -51,41 +51,10 @@ exactly as given.
 def default : Config := resolve none none none defaultTimeoutMillis
 
 /--
-A collector that is slow to start, has crashed, or was never deployed must cost the application
-one line of stderr, not one per span, so failures are reported when they begin and counted after
-that.
+Failures are recorded here rather than raised, so that each can say which endpoint it was trying
+to reach and what the collector answered.
 -/
-private structure Failures where
-  reported : Bool := false
-  dropped : Nat := 0
-
-private def announce (message : String) : IO Unit :=
-  Output.stderr s!"lean-telemetry: {message}\n"
-
-private def recordFailure (state : Std.Mutex Failures) (reason : String) : IO Unit := do
-  let first ← state.atomically do
-    let failures ← get
-    set ({ reported := true, dropped := failures.dropped + 1 } : Failures)
-    return !failures.reported
-  if first then
-    announce s!"{reason}; further export failures will be counted rather than reported"
-
-private def recordSuccess (state : Std.Mutex Failures) : IO Unit := do
-  let dropped ← state.atomically do
-    let failures ← get
-    if failures.reported then
-      set ({} : Failures)
-      return failures.dropped
-    else
-      return 0
-  if dropped > 0 then
-    announce s!"collector reachable again; {dropped} export(s) were dropped"
-
-/--
-Delivery is best-effort in the strongest sense: nothing here propagates, because an application
-must not see a request fail because telemetry could not be delivered.
--/
-private def post (config : Config) (state : Std.Mutex Failures) (url body : String) : IO Unit := do
+private def post (config : Config) (failures : Failures) (url body : String) : IO Unit := do
   let request : Leancurl.Request := {
     url
     method := .post
@@ -95,13 +64,13 @@ private def post (config : Config) (state : Std.Mutex Failures) (url body : Stri
     followRedirects := false
   }
   match ← (Leancurl.Curl.send request).toBaseIO with
-  | .error e => recordFailure state s!"{url}: {e}"
-  | .ok (.error e) => recordFailure state s!"{url}: {e.message}"
+  | .error e => failures.record s!"{url}: {e}"
+  | .ok (.error e) => failures.record s!"{url}: {e.message}"
   | .ok (.ok response) =>
     if 200 ≤ response.status && response.status < 300 then
-      recordSuccess state
+      failures.recover "collector reachable again"
     else
-      recordFailure state s!"{url}: collector answered {response.status}"
+      failures.record s!"{url}: collector answered {response.status}"
 
 /--
 Nothing is opened here, so a collector that is not yet listening does not stop an application
@@ -110,10 +79,10 @@ invocations freezes both ends of a kept one, and it would be resumed against a p
 long since have dropped it.
 -/
 def otlpJson (resource : Resource) (config : Config) : IO Exporter := do
-  let state ← Std.Mutex.new ({} : Failures)
+  let failures ← Failures.new
   return {
-    exportSpans := fun spans => post config state config.traces (Otlp.traceRequest resource spans)
-    exportLogs := fun records => post config state config.logs (Otlp.logsRequest resource records)
+    exportSpans := fun spans => post config failures config.traces (Otlp.traceRequest resource spans)
+    exportLogs := fun records => post config failures config.logs (Otlp.logsRequest resource records)
   }
 
 end Telemetry.Sdk.Http

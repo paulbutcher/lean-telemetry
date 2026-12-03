@@ -31,6 +31,40 @@ private def fanOut : IO Outcome := do
   runTelemetry (spanning "after shutdown" (pure ()))
   return { first, second, afterShutdown := (← first.spans.get).size }
 
+private def broken : Exporter where
+  exportSpans _ := throw (IO.userError "exporter down")
+  exportLogs _ := throw (IO.userError "exporter down")
+
+private structure Contained where
+  answer : Nat
+  rethrown : Option String
+  first : Recorder
+  last : Recorder
+  stderr : String
+
+/-- A broken exporter between two working ones, so that both its neighbours are tested. -/
+private def aroundBroken : IO Contained := do
+  let first ← Recorder.new
+  let last ← Recorder.new
+  let err ← IO.mkRef { : IO.FS.Stream.Buffer }
+  let (answer, rethrown) ← IO.withStderr (IO.FS.Stream.ofBuffer err) do
+    install { attrs := [] } #[first.exporter, broken, last.exporter]
+    try
+      let answer ← runTelemetry do
+        spanning "work" do
+          info "inside"
+          pure 42
+      let rethrown ←
+        try
+          runTelemetry (spanning "boom" (throw (IO.userError "kaboom")))
+          pure none
+        catch e =>
+          pure (some (toString e))
+      return (answer, rethrown)
+    finally
+      Telemetry.Sdk.shutdown
+  return { answer, rethrown, first, last, stderr := ← bufferText err }
+
 private def configuredEnvironment : IO Bool := do
   for name in ["OTEL_SDK_DISABLED", "OTEL_TRACES_EXPORTER", "OTEL_LOGS_EXPORTER",
       "OTEL_EXPORTER_CONSOLE_FORMAT"] do
@@ -64,6 +98,19 @@ def suite : TestM Unit := do
   checkEq "shutdown reaches every exporter"
     ((← outcome.first.shutdowns.get), (← outcome.second.shutdowns.get)) (1, 1)
   checkEq "after shutdown nothing more is reported" outcome.afterShutdown 1
+
+  let contained ← aroundBroken
+  checkEq "a failing exporter does not reach the caller" contained.answer 42
+  checkEq "nor replace the exception the action raised" contained.rethrown
+    (some (toString (IO.userError "kaboom")))
+  checkEq "the exporter before it sees each span once, as it ended"
+    ((← contained.first.spans.get).map fun s => (s.name, s.status))
+    #[("work", .unset), ("boom", .error)]
+  checkEq "the exporter after it is not starved of spans"
+    ((← contained.last.spans.get).map (·.name)) #["work", "boom"]
+  checkEq "nor of log records" ((← contained.last.logs.get).map (·.body)) #["inside"]
+  check "the failure is reported on stderr" (containsText contained.stderr "exporter down")
+  checkEq "once, not once per export" (contained.stderr.splitOn "\n").length 2
 
   unless ← configuredEnvironment do
     let printed ← defaultInstallation

@@ -19,14 +19,17 @@ structure Installation where
 initialize installation : IO.Ref (Option Installation) ← IO.mkRef none
 
 /-- Every exporter sees every span and every log record; this is how one process can serve both
-a human watching a terminal and a collector. -/
+a human watching a terminal and a collector. Each exporter's failures are contained separately, so
+one that fails keeps nothing from the others. -/
 def install (resource : Resource) (exporters : Array Exporter) : IO Unit := do
   installation.set (some { resource, exporters })
+  let guarded ← exporters.mapM fun exporter => return (exporter, ← Failures.new)
   installHooks {
     reportSpan := fun span startUnixNano endUnixNano => do
       let data ← SpanData.ofSpan span startUnixNano endUnixNano
-      exporters.forM (·.exportSpans #[data])
-    emitLog := fun record => exporters.forM (·.exportLogs #[record])
+      guarded.forM fun (exporter, failures) => failures.guard (exporter.exportSpans #[data])
+    emitLog := fun record =>
+      guarded.forM fun (exporter, failures) => failures.guard (exporter.exportLogs #[record])
   }
 
 def shutdown : IO Unit := do

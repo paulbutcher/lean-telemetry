@@ -57,7 +57,7 @@ With no SDK installed, `span` costs nothing: the action is handed an inert span 
 
 Log records are never dropped that way. With no SDK they are rendered to stdout and stderr in the readable format, so logging reads the wall clock on every call whether or not an SDK is installed. No span context is installed either, so those lines carry a timestamp but no trace id.
 
-An exception escaping a span still reports the span, with status `error` and the exception's message, and is re-raised unchanged.
+A span is reported however its action ends. A failure, whether an `IO.Error` or a throw in a transformer such as `ExceptT`, gives the span status `error` and is re-raised unchanged; an `IO.Error` also becomes the status message.
 
 ## Testing instrumentation
 
@@ -201,7 +201,7 @@ Where nothing can run alongside the process there is no route to a hosted backen
 
 ### When the collector is not there
 
-A failed export never reaches the application. A request does not fail, and a span's `report` does not throw, because telemetry could not be delivered; the data is dropped and the failure is reported on stderr instead.
+A failed export never reaches the application, from this exporter or any other: a request does not fail because telemetry could not be delivered, and one failing exporter keeps nothing from the rest. The data is dropped and the failure is reported on stderr instead.
 
 A collector that is missing would otherwise produce one stderr line per span, so an outage is reported when it starts and counted after that:
 

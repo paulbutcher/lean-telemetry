@@ -23,7 +23,7 @@ structure SpanData where
   statusMessage : Option String
   deriving Repr, BEq, Inhabited
 
-def SpanData.ofSpan (span : ActiveSpan) (startUnixNano endUnixNano : Nat) : IO SpanData := do
+def SpanData.ofSpan (span : ActiveSpan) (startUnixNano endUnixNano : Nat) : BaseIO SpanData := do
   let (status, statusMessage) ← span.status.get
   return {
     ctx := span.ctx

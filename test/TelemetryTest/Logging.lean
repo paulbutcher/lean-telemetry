@@ -35,6 +35,23 @@ private def withoutSdk : IO (String × String) := do
     info "readable on stdout"
     error "readable on stderr"
 
+private def unwritable : IO.FS.Stream where
+  flush := pure ()
+  read _ := pure .empty
+  write _ := throw (IO.userError "stream closed")
+  getLine := pure ""
+  putStr _ := throw (IO.userError "stream closed")
+  isTty := pure false
+
+/-- Returns what reached stderr, which is all that may notice the stdout that cannot be written. -/
+private def toUnwritableStdout : IO String := do
+  clearHooks
+  let err ← IO.mkRef { : IO.FS.Stream.Buffer }
+  IO.withStdout unwritable <| IO.withStderr (IO.FS.Stream.ofBuffer err) <| runTelemetry do
+    info "lost"
+    info "lost too"
+  bufferText err
+
 /--
 Which stream a record goes to is decided by comparing severity numbers, so nothing in the
 definition names the two severities it actually selects.
@@ -64,5 +81,10 @@ def suite : TestM Unit := do
   check "the two streams are kept apart" (!containsText out "readable on stderr")
   check "the readable line names the severity" (containsText out "INFO")
   checkEq "one record is one line" (out.splitOn "\n").length 2
+
+  let reported ← toUnwritableStdout
+  check "with no SDK an unwritable stdout is reported on stderr"
+    (containsText reported "stream closed")
+  checkEq "and reported once, not once per record" (reported.splitOn "\n").length 2
 
 end TelemetryTest.Logging

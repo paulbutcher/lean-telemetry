@@ -31,6 +31,12 @@ private def failing : IO (Bool × Array SpanSnapshot) :=
         pure true
     return (threw, ← recorder.spans.get)
 
+private def underExceptT : IO (Except String Unit × Array SpanSnapshot) :=
+  withRecorder fun recorder => do
+    let result ← runTelemetry
+      (spanning "refused" (throw "no" : ExceptT String (TelemetryT IO) Unit)).run
+    return (result, ← recorder.spans.get)
+
 private def withoutSdk : IO (Option SpanContext × Nat) := do
   clearHooks
   let recorder ← Recorder.new
@@ -71,6 +77,12 @@ def suite : TestM Unit := do
       (failed.statusMessage.any (containsText · "kaboom"))
   else
     pure ()
+
+  let (result, refusals) ← underExceptT
+  checkEq "a throw that is not an IO error is re-raised"
+    (match result with | .error e => some e | .ok () => none) (some "no")
+  checkEq "and its span is still reported" refusals.size 1
+  checkEq "marked as an error" (refusals.map (·.status)) #[StatusCode.error]
 
   let (ctx, reported) ← withoutSdk
   checkEq "with no SDK the span is inert" ctx none
