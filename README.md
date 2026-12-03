@@ -81,7 +81,7 @@ Standard OpenTelemetry environment variables throughout.
 | Variable | Meaning | Default |
 |---|---|---|
 | `OTEL_SDK_DISABLED` | When `true`, no SDK is installed at all. | `false` |
-| `OTEL_SERVICE_NAME` | `service.name` on the resource. | unset |
+| `OTEL_SERVICE_NAME` | `service.name` on the resource. | `unknown_service:<executable>` |
 | `OTEL_RESOURCE_ATTRIBUTES` | Comma-separated `key=value` pairs added to the resource. | unset |
 | `OTEL_TRACES_EXPORTER` | Comma-separated list of `console`, `file`, `otlp`, `none`. | `console` |
 | `OTEL_LOGS_EXPORTER` | As above, for log records. | `console` |
@@ -99,7 +99,7 @@ Either machine format gives stdout over to the machine, at which point the reada
 
 A value this library cannot act on produces a warning on stderr and is then ignored, rather than being obeyed in some approximate way. `OTEL_TRACES_SAMPLER` is standard but not honoured here, and is ignored in silence.
 
-Resource attributes are assembled in increasing order of precedence: detected values (`host.name`, `process.pid`), then `installFromEnv`'s `extraAttrs`, then `OTEL_RESOURCE_ATTRIBUTES`, then `OTEL_SERVICE_NAME`.
+Resource attributes are assembled in increasing order of precedence: detected values (`service.name` defaulting to `unknown_service:<executable>`, `telemetry.sdk.*`, `host.name`, `process.pid`), then `installFromEnv`'s `extraAttrs`, then `OTEL_RESOURCE_ATTRIBUTES`, then `OTEL_SERVICE_NAME`.
 
 `extraAttrs` is for what an application knows and the environment cannot be told, such as an identifier for the execution environment it happens to be running in:
 

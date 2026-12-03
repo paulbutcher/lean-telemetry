@@ -10,6 +10,10 @@ public section
 
 namespace Telemetry.Sdk
 
+def libraryName : String := "lean-telemetry"
+
+def libraryVersion : String := "0.5.2"
+
 structure Resource where
   attrs : Attrs
   deriving Repr, BEq, Inhabited
@@ -31,9 +35,24 @@ def parseAttributes (spec : String) : Attrs :=
       if key.isEmpty then none
       else some (key, .str (String.intercalate "=" value |>.trimAscii.toString))
 
+/-- The specification's default, which falls back to `unknown_service` alone when the executable
+cannot be named. -/
+private def defaultServiceName : BaseIO String := do
+  match (← IO.appPath.toBaseIO).toOption.bind (·.fileName) with
+  | some executable => return s!"unknown_service:{executable}"
+  | none => return "unknown_service"
+
+/-- Includes the attributes the specification requires of every resource. Each is a default, which
+anything the application or the deployment supplies outranks. -/
 def detected : IO Attrs := do
   let host := (← IO.getEnv "HOSTNAME").getD "unknown"
-  return [(Conventions.hostName, .str host), (Conventions.processPid, .int (← IO.Process.getPID).toNat)]
+  return [
+    (Conventions.serviceName, .str (← defaultServiceName)),
+    (Conventions.telemetrySdkName, .str libraryName),
+    (Conventions.telemetrySdkLanguage, .str "lean"),
+    (Conventions.telemetrySdkVersion, .str libraryVersion),
+    (Conventions.hostName, .str host),
+    (Conventions.processPid, .int (← IO.Process.getPID).toNat)]
 
 /--
 In increasing order of precedence: what could be detected, then `extra`, then

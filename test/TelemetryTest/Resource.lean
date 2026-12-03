@@ -100,4 +100,13 @@ def suite : TestM Unit := do
   let host := (← Telemetry.Sdk.Resource.detect).attrs.lookup Conventions.hostName
   check "a host name is always reported" host.isSome
 
+  let defaultName := (← Telemetry.Sdk.Resource.detected).lookup Conventions.serviceName
+  check "with nothing to outrank it, the service is named after the executable"
+    (defaultName.any fun | .str name => name.startsWith "unknown_service:" | _ => false)
+  let required := [Conventions.serviceName, Conventions.telemetrySdkName,
+    Conventions.telemetrySdkLanguage, Conventions.telemetrySdkVersion]
+  let resource ← Telemetry.Sdk.Resource.detect
+  check "every attribute the specification requires is present"
+    (required.all fun key => (resource.attrs.lookup key).isSome)
+
 end TelemetryTest.Resource
