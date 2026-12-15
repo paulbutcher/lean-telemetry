@@ -11,7 +11,7 @@ package telemetry where
   version := v!"0.6.0"
   leanOptions := #[⟨`warningAsError, true⟩]
 
-require leancurl from git "https://github.com/paulbutcher/leancurl" @ "v0.3.3"
+require leancurl from git "https://github.com/paulbutcher/leancurl" @ "v0.4.0"
 
 @[default_target]
 lean_lib Telemetry
